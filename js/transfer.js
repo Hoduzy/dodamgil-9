@@ -1,0 +1,15 @@
+/* 저장 옮기기: 진행 상황을 글자 코드로 바꿔 다른 주소나 기기로 가져간다 */
+const deepBg='#5a1030';
+// 도감에 남길 작은 그림. webp를 못 만드는 브라우저(사파리)에서는 배경을 칠한 jpg로 대신한다
+function thumbURL(src,n=96,q=.8){const c=newCv(n),x=c.getContext('2d');x.drawImage(src,0,0,n,n);const w=c.toDataURL('image/webp',q);if(w.startsWith('data:image/webp'))return w;x.globalCompositeOperation='destination-over';x.fillStyle=deepBg;x.fillRect(0,0,n,n);return c.toDataURL('image/jpeg',q)}
+const b64=u=>{let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode(...u.subarray(i,i+32768));return btoa(s)},unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const pipe=async(u,t)=>new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(t)).arrayBuffer());
+const shrink=i=>new Promise(r=>{const m=new Image();m.onload=()=>r(thumbURL(m,64,.6));m.onerror=()=>r('');m.src=i});
+async function saveCode(){const d=JSON.parse(JSON.stringify(S));for(const g of d.gal)g.i=await shrink(g.i);d.gal=d.gal.filter(g=>g.i);const u=new TextEncoder().encode(JSON.stringify(d));if(window.CompressionStream)try{return'DODAM1:'+b64(await pipe(u,new CompressionStream('gzip')))}catch(e){}return'DODAM0:'+b64(u)}
+async function readCode(t){const m=/DODAM([01]):([\w+/=]+)/.exec(t.replace(/\s/g,''));if(!m)return null;try{let u=unb64(m[2]);if(m[1]==='1')u=await pipe(u,new DecompressionStream('gzip'));const d=JSON.parse(new TextDecoder().decode(u));return d&&d.v===2&&d.day>0&&Number.isFinite(d.money)&&d.stock&&Array.isArray(d.gal)?d:null}catch(e){return null}}
+async function exportSave(){toast('저장 코드를 만들고 있어요');const code=await saveCode();return sheet((d,x)=>{const a=h('textarea',{id:'saveOut',readOnly:true,value:code,rows:5}),b=btn('코드 복사',async()=>{let ok=false;try{await navigator.clipboard.writeText(code);ok=true}catch(e){a.focus();a.select();try{ok=document.execCommand('copy')}catch(z){}}b.textContent=ok?'복사했어요':'직접 길게 눌러 복사하세요';if(!ok)a.select()},{cls:'grow'});
+ d.append(h('h2',{},'저장 코드'),h('p',{},`${S.day}일째, ${won(S.money)}까지의 진행 상황이에요. 복사해서 새 주소나 다른 기기의 ‘불러오기’에 붙여넣으세요.`),a,foot(btn('닫기',()=>x(),{cls:'soft'}),b))})}
+function importSave(){return sheet((d,x)=>{const a=h('textarea',{id:'saveIn',rows:5,placeholder:'여기에 저장 코드를 붙여넣으세요'}),m=h('p',{css:'margin:10px 0 0;min-height:1.5em'}),b=btn('불러오기',async()=>{b.disabled=true;const n=await readCode(a.value);b.disabled=false;if(!n){m.textContent='코드를 읽지 못했어요. 처음부터 끝까지 다 복사됐는지 확인해 주세요.';return}
+   if(b.dataset.ok!=='1'){b.dataset.ok='1';m.textContent=`${n.day}일째, ${won(n.money)}, 도감 ${n.gal.length}개를 찾았어요. 지금 이 기기의 진행 상황은 지워져요.`;b.textContent='이걸로 바꾸기';return}adopt(n);save();location.reload()});a.oninput=()=>{b.dataset.ok='';b.textContent='불러오기';m.textContent=''};
+  d.append(h('h2',{},'저장 불러오기'),h('p',{},'다른 곳에서 복사한 저장 코드로 이어서 해요.'),a,m,foot(btn('그만두기',()=>x(),{cls:'soft'}),b))})}
+const moveSave=()=>sheet((d,x)=>d.append(h('h2',{},'저장 옮기기'),h('p',{},'저장은 이 기기의 이 브라우저에만 남아요. 주소나 기기를 바꿀 땐 코드로 옮기세요.'),li(null,'코드 만들기','지금 진행 상황을 복사해요',btn('만들기',()=>{x();exportSave()})),li(null,'코드 불러오기','복사한 코드를 붙여넣어요',btn('붙여넣기',()=>{x();importSave()})),foot(btn('닫기',()=>x(),{cls:'soft'}))));

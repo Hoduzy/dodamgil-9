@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>도담길 9번지 사탕가게</title>
+<meta name="description" content="재료를 끓이고, 반죽을 빚고, 잘라서 단면을 확인하는 수제 사탕 가게 게임">
+<meta property="og:type" content="website">
+<meta property="og:title" content="도담길 9번지 사탕가게">
+<meta property="og:description" content="재료를 끓이고, 반죽을 빚고, 잘라서 단면을 확인하는 수제 사탕 가게 게임">
+<meta property="og:url" content="https://hoduzy.github.io/dodamgil-9/">
+<meta property="og:image" content="https://hoduzy.github.io/dodamgil-9/og.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="apple-mobile-web-app-title" content="도담길 9번지">
+<meta name="theme-color" content="#7d1a3a">
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Jua&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+<canvas id="c" aria-label="도담길 9번지 사탕가게 3D 화면"></canvas>
+<div id="title"><h1>도담길 9번지 <span>사탕가게</span></h1><p>자르기 전엔 아무도 모르는 단면</p></div>
+<div id="tags"></div>
+<div id="top"><button id="card" hidden></button><div id="stat" hidden><strong id="money"></strong><span id="day"></span><div><button id="look">둘러보기</button><button id="more">메뉴</button></div></div></div>
+<div id="toast" aria-live="polite"></div>
+<div id="pop" aria-live="polite"></div>
+<div id="dock"><div id="panel"><h2>가게 문 여는 중</h2><p>재료를 꺼내고 있어요.</p></div><nav id="nav" hidden></nav></div>
+<div id="coach" hidden><canvas id="gface" width="120" height="120" aria-hidden="true"></canvas><p id="gtext" aria-live="polite"></p><button id="gbtn" class="soft">건너뛰기</button></div>
+<div id="gring" hidden></div>
+<div id="hand" hidden><svg viewBox="0 0 44 52" width="44" height="52" aria-hidden="true"><path d="M13 4c3 0 5 2 5 5v13l2-1c3-1 5 0 6 2 3-1 5 0 6 2 4-1 7 1 7 5v7c0 8-5 13-13 13h-3c-5 0-8-2-11-6L4 33c-2-3-1-6 2-7 1-1 2 0 3 1V9c0-3 1-5 4-5Z" fill="#fff" stroke="#5a1030" stroke-width="3" stroke-linejoin="round"/></svg></div>
+<div id="sheet" hidden></div>
+<script src="lib/three.min.js"></script>
+<script src="js/data.js?v=1"></script>
+<script src="js/state.js?v=1"></script>
+<script src="js/draw.js?v=1"></script>
+<script src="js/world.js?v=1"></script>
+<script src="js/ui.js?v=1"></script>
+<script src="js/transfer.js?v=1"></script>
+<script src="js/pots.js?v=1"></script>
+<script src="js/slab.js?v=1"></script>
+<script src="js/bench.js?v=1"></script>
+<script src="js/shape.js?v=1"></script>
+<script src="js/pack.js?v=1"></script>
+<script src="js/shop.js?v=1"></script>
+<script src="js/guide.js?v=1"></script>
+<script src="js/main.js?v=1"></script>
+</body>
+</html>
