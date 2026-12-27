@@ -1,15 +1,19 @@
 /* 상태, 저장, 맛과 색 계산, 주문 만들기, 채점 */
 const KEY='candy-shop-2',OLD='candy-shop-1';
-const fresh=()=>({v:2,day:1,phase:'morning',money:30000,earn:0,id:1,ev:'sun',nextEv:'rain',
- stock:{sugar:5,syrup:6,acid:4,straw:3,lemon:2,grape:0,milk:2,mint:0,ginger:0,dye:40,bag:4,jar:1,box:1},
- boxes:[{id:0,open:0,gift:1,items:{sugar:4,syrup:4,lemon:3,grape:3,dye:30,jar:2}}],deliv:[],
+const fresh=()=>({v:2,day:1,phase:'morning',money:30000,earn:0,id:1,ev:'sun',nextEv:'sun',lv:1,xp:0,hint:null,
+ stock:{sugar:5,syrup:6,acid:4,straw:3,lemon:3,grape:3,milk:0,mint:0,ginger:0,dye:40,bag:5,jar:0,box:2},
+ boxes:[],deliv:[],
  pots:[null,null],grime:[0,0],slab:null,bench:null,lamp:[],trays:[],packs:[],shelf:[],
- ask:null,orders:[],visit:[],sel:null,menu:[],off:{},up:{},cols:[],gal:[],reg:{},rec:null,best:0,mute:false,sale:20,tut:{on:true},tips:{}});
+ ask:null,orders:[],visit:[],sel:null,menu:[],off:{},up:{},cols:[],gal:[],reg:{},rec:null,best:0,recent:[],mute:false,sale:20,tut:{on:true},tips:{}});
 let S=fresh();
-const adopt=d=>{if(d&&d.v===2)S={...fresh(),tut:{on:d.day===1&&!d.gal?.length},...d}};
+const has=k=>S.lv>=(REQ[k]||1);
+// 단계가 없던 때의 저장은 판 사탕 수로 단계를 어림잡는다. 돈, 도감, 내 메뉴는 그대로 둔다
+const adopt=d=>{if(!d||d.v!==2)return;S={...fresh(),tut:{on:d.day===1&&!d.gal?.length},...d};if(!d.lv){const n=(d.gal||[]).length;S.lv=clamp(1+n,1,LVMAX);S.xp=0;S.ask=null;S.orders=[];S.visit=[];if(S.lv<REQ.door){S.boxes=[];S.deliv=[]}if(S.phase==='open'){S.pots=[null,null];S.slab=S.bench=null}}S.lv=clamp(S.lv|0,1,LVMAX);if(S.orders.length>1&&S.lv<REQ.pot2)S.orders=S.orders.slice(0,1)};
 try{const n=JSON.parse(localStorage.getItem(KEY)||'null');if(n)adopt(n);else{const o=JSON.parse(localStorage.getItem(OLD)||'null');
  if(o&&o.day){S.money+=o.money|0;S.mute=!!o.mute;S.best=o.best|0;S.gal=(o.gal||[]).map(g=>({n:MENU[g.m]?.n||'사탕',g:g.g|0,s:g.s|0,i:g.i}));for(const k of['hook','luck'])if(o.up?.[k])S.up[k]=1;if(o.up?.pot)S.up.stir=1}}}catch(e){}
 adopt(window.claude?.hot?.data);window.claude?.hot?.snapshot?.(()=>S);
+const stockOf=k=>has('door')?S.stock[k]||0:99,take=(k,n=1)=>{if(has('door'))S.stock[k]=Math.max(0,(S.stock[k]||0)-n)}; // 재고는 6단계부터 줄어든다
+const flavs=()=>Object.keys(FLAV).filter(has),dyes=()=>Object.keys(DYES).filter(k=>has('dye_'+k)),evOn=()=>has('ev')?S.ev:'sun';
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 setInterval(save,5000);addEventListener('pagehide',save);
 
@@ -19,6 +23,8 @@ const mix=(a,b,t)=>{a=rgb(a);b=rgb(b);t=clamp(t);return hex(a.map((v,i)=>lerp(v,
 const cdist=(a,b)=>{a=rgb(a);b=rgb(b);return Math.hypot((a[0]-b[0])*.9,(a[1]-b[1])*1.1,(a[2]-b[2])*.75)};
 const HEAT=[[20,'#f4ece0'],[105,'#f3f1e2'],[140,'#fbf2d2'],[156,'#fdeebc'],[165,'#f3bf62'],[176,'#b8641f'],[192,'#3f190b']];
 function syrupCol(B,T=B.T){let c=HEAT.at(-1)[1];for(let i=1;i<HEAT.length;i++)if(T<=HEAT[i][0]){c=mix(HEAT[i-1][1],HEAT[i][1],(T-HEAT[i-1][0])/(HEAT[i][0]-HEAT[i-1][0]));break}return B.jt?mix(c,FLAV[B.jt].c,.2*clamp(B.j/Math.max(1,B.s)/2)):c}
+// 끓는 시럽은 속이 비치는 호박색으로 보인다(색 계산에는 쓰지 않고 화면에만)
+const amber=(B,k)=>mix(syrupCol(B,Math.max(B.T,B.maxT)),B.jt&&FLAV[B.jt]?mix('#e8a244',FLAV[B.jt].c,.28):'#e8a244',k);
 // 물감처럼 섞기: 색을 곱해서 섞으면 노랑+파랑이 초록이 된다
 function dyed(base,d){const n=Object.values(d).reduce((a,b)=>a+b,0);if(!n)return base;const c=1-Math.exp(-n*.55),b=rgb(base);return hex([0,1,2].map(i=>Math.exp((1-c)*Math.log(b[i]+1)+c*Object.keys(d).reduce((a,k)=>a+d[k]/n*Math.log(rgb(DYES[k].c)[i]+1),0))-1))}
 const lumpCol=(B,l)=>mix(l.fix||dyed(syrupCol(B,B.maxT),l.d),'#ffffff',.62*Math.min(1,l.w/FULL_PULL));
@@ -34,35 +40,40 @@ function profile(B){const s=Math.max(1,B.s),r=.5*B.c/s,j=.5*B.j/s,a=.5*B.a/s,T=B
 const texture=T=>T<130?'아직 묽어요':T<148?'쫀득':T<163?'바삭':T<176?'캐러멜 향':'탔어요';
 
 /* ── 주문 ── */
-const maxOpen=()=>S.day===1?1:S.day<4?2:3;
 const nm=o=>o.kind==='free'?o.th.n:o.kind==='stripe'?`${o.st[0]} ${o.st[1]} ${FORMS[o.form]}`:o.m[0]==='u'?(S.menu.find(x=>'u'+x.id===o.m)?.name||o.nm):MENU[o.m].n;
 const target=o=>{if(o.kind==='free')return null;if(o.kind==='stripe')return{base:{c:'#fff8ea'},coat:{c:o.st[2]},stripe:{c:o.st[3]},ps:[]};if(o.m[0]==='u')return o.design;return ideal(o.m,o.mods)};
-function makeOrder(kind){
- const d=S.day,ev=EVENTS[S.ev],used=[S.ask,...S.orders,...S.visit].filter(Boolean).map(o=>o.f);let f;do f=R()*FOLK.length|0;while(used.includes(f)&&used.length<FOLK.length);
- kind=kind||(d===1?'menu':pick(['menu','menu','menu','free','stripe']));
- const o={id:S.id++,f,kind,form:'cut',tags:[],mods:[],t:0};
- const fl=Object.keys(FLAV).filter(k=>S.stock[k]>0||d>2);o.jt=pick(ev.fl?[...ev.fl,...fl]:fl.length?fl:['straw']);
- const mine=S.menu.filter(m=>m.on&&R()<clamp(1.7-m.price/m.fair));
- if(kind==='menu'||kind==='bulk'){const ms=Object.keys(MENU).filter(k=>MENU[k].day<=d&&!S.off[k]);
-  if(mine.length&&(R()<.5||!ms.length)){const u=pick(mine);Object.assign(o,{m:'u'+u.id,nm:u.name,design:u.design,form:u.form,jt:u.jt||o.jt,unit:u.price})}
-  else{o.m=d===1&&!S.reg.first?'heart':kind==='bulk'?pick(['heart','flower']):pick(ms.length?ms:['heart']);o.unit=MENU[o.m].price;const md=MODS.filter(x=>x.m===o.m);if(d>1&&md.length&&R()<.4)o.mods=[pick(md)]}
-  o.n=kind==='bulk'?100:o.form==='cut'?6+(R()*5|0)*2:3+(R()*3|0);if(kind==='bulk')o.unit=Math.round(o.unit*.7/50)*50}
+// w: 새 단계에서 꼭 한 번 만나게 할 주문 {m,kind,form,tag,rib,cont,label,mod}
+function makeOrder(w={}){
+ const ev=EVENTS[evOn()],used=[S.ask,...S.orders,...S.visit].filter(Boolean).map(o=>o.f).concat(S.recent);let f,k_=0;do f=R()*FOLK.length|0;while(used.includes(f)&&++k_<60);
+ const kinds=['menu','menu','menu','menu',...(has('stripe')?['stripe']:[]),...(has('free')?['free','free']:[])],kind=w.kind||(w.m||w.mod?'menu':pick(kinds));
+ const o={id:S.id++,f,kind,form:'cut',tags:[],mods:[],pack:{},t:0},ms=Object.keys(MENU).filter(k=>MENU[k].lv<=S.lv&&!S.off[k]),fl=flavs().filter(k=>stockOf(k)>0),fl_=fl.length?fl:['straw'];
+ o.jt=pick(ev.fl?[...ev.fl.filter(has),...fl_]:fl_);
+ if(kind==='menu'||kind==='bulk'){const mine=w.m||w.mod?[]:S.menu.filter(m=>m.on&&R()<clamp(1.7-m.price/m.fair));
+  if(kind==='menu'&&mine.length&&(R()<.5||!ms.length)){const u=pick(mine);Object.assign(o,{m:'u'+u.id,nm:u.name,design:u.design,form:u.form,jt:u.jt||o.jt,unit:u.price})}
+  else{o.m=w.m||(kind==='bulk'?pick(['heart','flower']):w.mod?pick(['smile','flower']):pick([...(ms.length?ms:['heart']),...ms.slice(-2)]));o.unit=MENU[o.m].price;const md=MODS.filter(x=>x.m===o.m);if(kind==='menu'&&md.length&&(w.mod||has('mods')&&R()<.35))o.mods=[pick(md)]}
+  o.n=kind==='bulk'?100:o.form==='cut'?6+(R()*(S.lv<4?2:5)|0)*2:3+(R()*3|0);if(kind==='bulk')o.unit=Math.round(o.unit*.7/50)*50}
  if(kind==='free'){o.th=pick(THEMES);o.unit=1300;o.n=5+(R()*4|0)}
- if(kind==='stripe'){o.st=pick(STRIPES);o.form=pick(['pop','cane']);o.unit=o.form==='pop'?1600:1300;o.n=3+(R()*2|0)}
- if(d===1&&!S.reg.first)o.n=8;S.reg.first=1;
- if(d>1){const like=FOLK[f].like;o.tags=[R()<.6?like:pick(Object.keys(TAGS))];if(d>2&&R()<.35){const x=pick(Object.keys(TAGS));if(x!==o.tags[0]&&TAGS[x].no!==o.tags[0])o.tags.push(x)}}
- if(['milk','ginger'].includes(o.jt))o.tags=[...new Set(o.tags.map(t=>t==='sour'?'sweet':t))];o.pack={};if(kind==='bulk')o.pack={cont:'box',rib:'white',label:'결혼 축하해요'};else if(d===1)o.pack={cont:'bag'};
- else{if(R()<.6)o.pack.cont=pick(['bag','jar','box']);if(R()<.45)o.pack.rib=pick(RIBS.slice(1))[0];if(R()<.25)o.pack.label=pick(['고마워요','생일 축하해','힘내','사랑해'])}
+ if(kind==='stripe'){o.st=pick(STRIPES);o.form=w.form||pick(has('cane')?['pop','cane']:['pop']);o.unit=o.form==='pop'?1600:1300;o.n=3+(R()*2|0)}
+ const tg=Object.keys(TAGS).filter(has);if(w.tag)o.tags=[w.tag];else if(tg.length&&kind!=='bulk'&&R()<.7){const like=FOLK[f].like;o.tags=[has(like)&&R()<.6?like:pick(tg)];if(S.lv>8&&R()<.35){const x=pick(tg);if(x!==o.tags[0]&&TAGS[x].no!==o.tags[0])o.tags.push(x)}}
+ if(['milk','mint','ginger'].includes(o.jt)){if(w.tag==='sour')o.jt='lemon';else o.tags=[...new Set(o.tags.map(t=>t==='sour'?'sweet':t))]}
+ const cs=Object.keys(CONTS).filter(k=>k==='bag'||has(k));if(kind==='bulk')o.pack={cont:'box',rib:'white',label:'결혼 축하해요'};else{if(w.cont)o.pack.cont=w.cont;else if(cs.length>1&&R()<.6)o.pack.cont=pick(cs);if(w.rib||has('rib')&&R()<.45)o.pack.rib=pick(RIBS.slice(1))[0];if(w.label||has('label')&&R()<.3)o.pack.label=pick(['고마워요','생일 축하해','힘내','사랑해'])}
  return o}
 const jo=(w,a,b)=>{const c=w.charCodeAt(w.length-1)-44032;return w+(c>=0&&c<11172&&c%28?a:b)};
 const ribName=k=>RIBS.find(r=>r[0]===k)?.[1]||'';
 const packText=p=>[p.cont&&CONTS[p.cont],p.rib&&ribName(p.rib)+' 리본',p.label&&`라벨 “${p.label}”`].filter(Boolean).join(', ');
 const wishes=o=>[FLAV[o.jt].n+' 맛',...o.tags.map(t=>TAGS[t].t),...o.mods.map(m=>m.t)];
 function speech(o){const n=nm(o),w=o.kind==='free'?`${o.th.say} ${o.n}개면 돼요.`:o.kind==='bulk'?`결혼식 답례품으로 ${n} 사탕 ${o.n}개가 필요해요!`:o.kind==='stripe'?`${jo(o.st[0],'이랑','랑')} ${o.st[1]} 줄무늬 ${FORMS[o.form]} ${o.n}개 주세요.`:`${n} ${o.form==='cut'?'사탕':FORMS[o.form]} ${o.n}개 주세요.`;
- const p=o.pack,q=[p.cont&&CONTS[p.cont],p.rib&&ribName(p.rib)+' 리본'].filter(Boolean),last=q.at(-1);
- return`${FOLK[o.f].hi} ${w} ${FLAV[o.jt].n} 맛으로, ${[...o.tags.map(t=>TAGS[t].t),...o.mods.map(m=>m.t)].join(', ')} 부탁해요.`.replace('으로,  부탁','으로 부탁')+(q.length?` 포장은 ${q.slice(0,-1).map(x=>x+', ').join('')}${jo(last,'으로','로')} 해주세요.`:'')+(p.label?` 라벨엔 “${p.label}”라고 써주세요.`:'')}
-function planDay(){const e=S.day===1?'sun':S.nextEv;S.ev=e;const d=S.day,seq=[,'rain','fest','sun','wed','hot'];S.nextEv=seq[d]||pick(['sun','sun','rain','hot','fest','wed']);
- S.visit=[];const n=d===1?2:e==='rain'?3:e==='fest'?5:d<4?3:4;for(let i=0;i<n;i++){const o=makeOrder(e==='wed'&&i===0?'bulk':d===2&&i===0?'stripe':d===3&&i===0?'free':undefined);o.wait=i?6+R()*14:1.5;S.visit.push(o)}}
+ const p=o.pack,q=[p.cont&&CONTS[p.cont],p.rib&&ribName(p.rib)+' 리본'].filter(Boolean),last=q.at(-1),ask=[...o.tags.map(t=>TAGS[t].t),...o.mods.map(m=>m.t)];
+ return`${FOLK[o.f].hi} ${w} ${FLAV[o.jt].n} 맛으로${ask.length?', '+ask.join(', '):''} 부탁해요.`+(q.length?` 포장은 ${q.slice(0,-1).map(x=>x+', ').join('')}${jo(last,'으로','로')} 해주세요.`:'')+(p.label?` 라벨엔 “${p.label}”라고 써주세요.`:'')}
+/* 하루 손님은 한 명씩 온다. 앞 손님이 나가고 GAP초쯤 뒤에 다음 손님이 들어온다 */
+const GAP=()=>5+R()*4;
+function planDay(){S.ev=S.day===1?'sun':S.nextEv;S.nextEv=pick(has('ev')?['sun','sun','rain','hot','fest','wed']:S.day===1?['rain']:['sun','sun','rain','hot','fest']);const e=evOn(),n=S.day===1?3:e==='rain'?3:e==='fest'?5:4;S.visit=[];for(let i=0;i<n;i++)S.visit.push(makeOrder(i===0&&S.hint?S.hint:e==='wed'&&i===0?{kind:'bulk'}:{}));S.visit[0].wait=S.day===1?1.5:3;S.hint=null}
+// 단계가 오르면 남은 손님을 새 단계에 맞춰 다시 정한다. 첫 손님은 새로 열린 것을 부탁한다
+function replan(){const n=Math.max(S.visit.length,1);S.visit=[];for(let i=0;i<n;i++)S.visit.push(makeOrder(i===0&&S.hint?S.hint:{}));S.hint=null}
+/* ── 별과 단계 ── */
+const starsOf=p=>p>=82?3:p>=58?2:1;
+function gain(n){if(S.lv>=LVMAX)return 0;S.xp+=n;let up=0;while(S.lv<LVMAX&&S.xp>=NEED[S.lv]){S.xp-=NEED[S.lv];S.lv++;up++;S.hint=LEVELS[S.lv].first||null;if(S.lv===REQ.door){S.stock={...S.stock,sugar:4,syrup:5,acid:3,straw:3,lemon:2,grape:2,dye:30,bag:4,box:1};S.boxes.push({id:S.id++,open:0,gift:1,items:{sugar:4,syrup:4,straw:2,lemon:2,dye:20,box:3}})}
+ const add={7:{milk:3},9:{mint:3},11:{ginger:3,jar:4}}[S.lv];if(add)for(const k in add)S.stock[k]=(S.stock[k]||0)+add[k]}return up}
 
 /* ── 채점 ── */
 const flatCv=document.createElement('canvas');flatCv.width=flatCv.height=44;const flatC=flatCv.getContext('2d',{willReadFrequently:true});
@@ -81,7 +92,7 @@ function judge(P,o){const p=P.prof,why=[];let fl=P.jt===o.jt?1:.3;if(fl<1)why.pu
  else{pic=similar(P.design,target(o));if(pic<.65)why.push([pic,'그림이 주문이랑 좀 달라요'])}
  let shape=P.form===o.form?P.q:P.q*.35;if(P.form!==o.form)why.push([.1,`${FORMS[o.form]} 모양을 부탁했는데요`]);else if(shape<.55)why.push([shape,'굵기가 들쭉날쭉해요']);
  const q=[];if(o.pack.cont){q.push(P.cont===o.pack.cont?1:.2);if(q.at(-1)<1)why.push([.2,`${CONTS[o.pack.cont]}에 담아달라고 했어요`])}if(o.pack.rib){q.push(P.rib===o.pack.rib?1:P.rib!=='none'?.4:.1);if(q.at(-1)<1)why.push([.3,'리본이 부탁한 거랑 달라요'])}if(o.pack.label){const z=s=>(s||'').replace(/[\s!.~]/g,'');q.push(z(P.lab).includes(z(o.pack.label))?1:P.lab?.4:0);if(q.at(-1)<1)why.push([.3,'라벨 글씨가 달라요'])}
- const extra=.7+(P.rib!=='none'?.15:0)+(P.lab?.15:0),pack=q.length?q.reduce((a,b)=>a+b,0)/q.length*.85+extra*.15:extra;
+ const extra=.7+(P.rib!=='none'||!has('rib')?.15:0)+(P.lab||!has('label')?.15:0),pack=q.length?q.reduce((a,b)=>a+b,0)/q.length*.85+extra*.15:extra;
  const got=Math.min(1,P.n/o.n);if(got<1)why.push([got*.6,`${o.n}개가 필요한데 ${P.n}개뿐이에요`]);
  const tot=clamp(taste*.3+pic*.36+shape*.14+pack*.2);return{taste,pic,shape,pack,tot,got,why:why.sort((a,b)=>a[0]-b[0])}}
 const fairOf=(d,form,q=1,g=0)=>Math.round((420+Math.min(16,d.ps.length)*45+(colorsOf(d).length)*50)*(form==='pop'?2:form==='cane'?1.7:1)*(.6+.4*q)*GRADE[g].x/50)*50;

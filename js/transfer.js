@@ -1,5 +1,5 @@
 /* 저장 옮기기: 진행 상황을 글자 코드로 바꿔 다른 주소나 기기로 가져간다 */
-const deepBg='#5a1030';
+const deepBg='#fbfaf8';
 // 도감에 남길 작은 그림. webp를 못 만드는 브라우저(사파리)에서는 배경을 칠한 jpg로 대신한다
 function thumbURL(src,n=96,q=.8){const c=newCv(n),x=c.getContext('2d');x.drawImage(src,0,0,n,n);const w=c.toDataURL('image/webp',q);if(w.startsWith('data:image/webp'))return w;x.globalCompositeOperation='destination-over';x.fillStyle=deepBg;x.fillRect(0,0,n,n);return c.toDataURL('image/jpeg',q)}
 const b64=u=>{let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode(...u.subarray(i,i+32768));return btoa(s)},unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));

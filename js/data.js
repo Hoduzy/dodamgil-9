@@ -1,4 +1,4 @@
-/* 가게 데이터: 메뉴, 재료, 손님, 확률. 숫자를 바꾸면 게임 균형이 바뀐다. */
+/* 가게 데이터: 단계, 메뉴, 재료, 손님, 확률. 숫자를 바꾸면 게임 균형이 바뀐다. */
 const PI=Math.PI,R=Math.random,clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),lerp=(a,b,t)=>a+(b-a)*t,pick=a=>a[R()*a.length|0],ramp=(v,a,b)=>clamp((v-a)/(b-a));
 const won=n=>Math.round(n).toLocaleString('ko-KR')+'원',shuf=a=>[...a].sort(()=>R()-.5);
 
@@ -7,6 +7,7 @@ function soft(p,n,q=.25){while(n--)p=p.flatMap((a,i)=>{const b=p[(i+1)%p.length]
 function resample(p,n=30){const q=[...p,p[0]],d=[0];for(let i=1;i<q.length;i++)d.push(d[i-1]+Math.hypot(q[i][0]-q[i-1][0],q[i][1]-q[i-1][1]));const L=d.at(-1),o=[];let k=0;for(let i=0;i<n;i++){const s=L*i/n;while(d[k+1]<s)k++;const t=(s-d[k])/((d[k+1]-d[k])||1);o.push([lerp(q[k][0],q[k+1][0],t),lerp(q[k][1],q[k+1][1],t)])}return o}
 const ring=(n,a=1,b=1)=>[...Array(n)].map((_,i)=>[a*Math.cos(i*2*PI/n),b*Math.sin(i*2*PI/n)]);
 const SHAPES={
+ heart:resample([...Array(60)].map((_,i)=>{const t=-i*2*PI/60;return[Math.sin(t)**3*1.08,(13*Math.cos(t)-5*Math.cos(2*t)-2*Math.cos(3*t)-Math.cos(4*t)+2.4)/15.4]}),40),
  dot:ring(28),face:ring(28,1.12,.9),oval:ring(24,.75,1.1),
  tri:resample(soft([[-1,-.85],[1,-.85],[0,1.4]],3,.13)),
  vee:resample(soft([[-1.15,.6],[1.15,.6],[0,-1.2]],2)),
@@ -18,19 +19,40 @@ const SHAPES={
  star:resample(soft([...Array(10)].map((_,i)=>{const r=i%2?.55:1.2,a=PI/2+i*PI/5;return[r*Math.cos(a),r*Math.sin(a)]}),2,.14),40),
  half:resample(soft([[-1.05,.45],[1.05,.45],[.75,-.4],[0,-.7],[-.75,-.4]],2,.16))
 };
-const TOOLS=[['dot','동그라미'],['tri','세모'],['sq','네모'],['drop','물방울'],['star','별'],['half','반달']];
+const TOOLS=[['heart','하트'],['dot','동그라미'],['tri','세모'],['leaf','잎사귀'],['drop','물방울'],['star','별'],['half','반달'],['sq','네모']]; // 열리는 단계는 REQ의 t_이름
 
-/* ── 기본 메뉴 ── p: [이름, 모양, 색, 크기, x, y, 바깥쪽으로 회전] / 띠는 [이름,'line',색,굵기,[[x,y]…]] */
+/* ── 기본 메뉴 ── p: [이름, 모양, 색, 크기, x, y, 바깥쪽으로 회전] / 띠는 [이름,'line',색,굵기,[[x,y]…]]. lv는 열리는 단계 */
 const MENU={
- heart:{n:'하트',price:500,day:1,base:'#fff8ea',coat:'#e2264d',p:[['lobe','dot','#e2264d',.34,-.29,.24],['lobe','dot','#e2264d',.34,.29,.24],['tail','vee','#e2264d',.62,0,-.11]]},
- melon:{n:'수박',price:550,day:1,base:'#f0455c',coat:'#2f8a43',p:[0,1,2,3,4].map(i=>['seed','oval','#33161f',.09,.45*Math.cos(PI/2+i*PI*.4),.45*Math.sin(PI/2+i*PI*.4)])},
- smile:{n:'스마일',price:600,day:1,base:'#ffd234',coat:'#ffb21c',p:[['eye','oval','#3a1a20',.13,-.28,.2],['eye','oval','#3a1a20',.13,.28,.2],['mouth','line','#3a1a20',.12,[[-.42,-.18],[-.25,-.4],[0,-.48],[.25,-.4],[.42,-.18]]]]},
- berry:{n:'딸기',price:750,day:1,base:'#fff8ea',coat:'#ff9db0',p:[['body','berry','#e6304c',.56,0,-.14],['leaf','leaf','#4a9b45',.2,-.3,.5,1],['leaf','leaf','#4a9b45',.2,0,.58,1],['leaf','leaf','#4a9b45',.2,.3,.5,1],['seed','oval','#ffe08a',.07,-.22,.08],['seed','oval','#ffe08a',.07,.22,.08],['seed','oval','#ffe08a',.07,0,-.25]]},
- cat:{n:'고양이',price:900,day:2,base:'#fff8ea',coat:'#f28a2e',p:[['ear','tri','#d96d1c',.27,-.35,.45,1],['ear','tri','#d96d1c',.27,.35,.45,1],['face','face','#f59a3a',.54,0,-.14],['eye','oval','#3a1a20',.1,-.24,-.06],['eye','oval','#3a1a20',.1,.24,-.06],['nose','vee','#ff7f9d',.09,0,-.24]]},
- flower:{n:'꽃',price:800,day:2,base:'#fff8ea',coat:'#ff8fb3',p:[0,1,2,3,4].map(i=>['petal','dot','#ff7aa8',.27,.44*Math.cos(PI/2+i*PI*.4),.44*Math.sin(PI/2+i*PI*.4)]).concat([['core','dot','#ffc928',.24,0,0]])},
- ghost:{n:'유령',price:950,day:3,base:'#5a6ee0',coat:'#3d4cb8',p:[['body','ghost','#fffaf0',.62,0,-.02],['eye','oval','#2b2350',.11,-.2,.14],['eye','oval','#2b2350',.11,.2,.14],['mouth','dot','#2b2350',.1,0,-.16],['cheek','dot','#ff9cb8',.09,-.38,-.06],['cheek','dot','#ff9cb8',.09,.38,-.06]]}
+ heart:{n:'하트',price:500,lv:1,base:'#fff6e8',coat:'#d9243f',p:[['body','heart','#d9243f',.56,0,-.02]]},
+ smile:{n:'스마일',price:650,lv:2,base:'#fff6e8',coat:'#ffc928',p:[['face','dot','#ffd234',.78,0,0],['eye','oval','#2e1a1c',.12,-.26,.2],['eye','oval','#2e1a1c',.12,.26,.2],['mouth','line','#2e1a1c',.1,[[-.4,-.14],[-.24,-.34],[0,-.42],[.24,-.34],[.4,-.14]]]]},
+ flower:{n:'꽃',price:750,lv:3,base:'#fff6e8',coat:'#f27a9d',p:[0,1,2,3,4].map(i=>['petal','dot','#f27a9d',.27,.44*Math.cos(PI/2+i*PI*.4),.44*Math.sin(PI/2+i*PI*.4)]).concat([['core','dot','#ffc928',.24,0,0]])},
+ melon:{n:'수박',price:850,lv:7,base:'#fff6e8',coat:'#2f8a43',p:[['flesh','dot','#e8354c',.78,0,0]].concat([0,1,2,3,4].map(i=>['seed','oval','#2e1a1c',.09,.45*Math.cos(PI/2+i*PI*.4),.45*Math.sin(PI/2+i*PI*.4)]))},
+ berry:{n:'딸기',price:900,lv:7,base:'#fff6e8',coat:'#e0304a',p:[['body','berry','#e0304a',.56,0,-.14],['leaf','leaf','#4a9b45',.2,-.3,.5,1],['leaf','leaf','#4a9b45',.2,0,.58,1],['leaf','leaf','#4a9b45',.2,.3,.5,1],['seed','oval','#ffe08a',.07,-.22,.08],['seed','oval','#ffe08a',.07,.22,.08],['seed','oval','#ffe08a',.07,0,-.25]]},
+ cat:{n:'고양이',price:1000,lv:8,base:'#fff6e8',coat:'#f0953c',p:[['ear','tri','#d96d1c',.27,-.35,.45,1],['ear','tri','#d96d1c',.27,.35,.45,1],['face','face','#f59a3a',.54,0,-.14],['eye','oval','#2e1a1c',.1,-.24,-.06],['eye','oval','#2e1a1c',.1,.24,-.06],['nose','vee','#ff7f9d',.09,0,-.24]]},
+ ghost:{n:'유령',price:1100,lv:10,base:'#5a6ee0',coat:'#3d4cb8',p:[['body','ghost','#fffaf0',.62,0,-.02],['eye','oval','#2b2350',.11,-.2,.14],['eye','oval','#2b2350',.11,.2,.14],['mouth','dot','#2b2350',.1,0,-.16],['cheek','dot','#ff9cb8',.09,-.38,-.06],['cheek','dot','#ff9cb8',.09,.38,-.06]]}
 };
-const MODS=[{t:'귀는 아주 크게',m:'cat',k:'ear',s:1.4},{t:'눈은 왕눈이로',m:'cat',k:'eye',s:1.8},{t:'위쪽이 통통하게',m:'heart',k:'lobe',s:1.22},{t:'씨앗은 굵직하게',m:'melon',k:'seed',s:1.8},{t:'이파리는 풍성하게',m:'berry',k:'leaf',s:1.45},{t:'가운데를 크게',m:'flower',k:'core',s:1.45},{t:'입을 크게 벌린 유령으로',m:'ghost',k:'mouth',s:1.8},{t:'눈을 크게',m:'smile',k:'eye',s:1.6}];
+const MODS=[{t:'하트를 아주 크게',m:'heart',k:'body',s:1.3},{t:'귀는 아주 크게',m:'cat',k:'ear',s:1.4},{t:'눈은 왕눈이로',m:'cat',k:'eye',s:1.8},{t:'씨앗은 굵직하게',m:'melon',k:'seed',s:1.8},{t:'이파리는 풍성하게',m:'berry',k:'leaf',s:1.45},{t:'가운데를 크게',m:'flower',k:'core',s:1.45},{t:'입을 크게 벌린 유령으로',m:'ghost',k:'mouth',s:1.8},{t:'눈을 크게',m:'smile',k:'eye',s:1.6}];
+
+/* ── 가게 단계 ── REQ: 기능이 열리는 단계. NEED[n]: n단계에서 다음 단계로 가는 데 필요한 별(손님마다 1~3개) */
+const REQ={lemon:2,dye_y:2,dye_k:2,lumps:2,t_dot:2,t_line:2,rib:3,pull:4,mods:4,acid:5,grape:5,sour:5,sweet:5,door:6,box:6,dye_b:7,milk:7,t_tri:7,t_leaf:7,t_drop:7,t_star:7,t_half:7,t_sq:7,heat:8,crisp:8,chewy:8,shelf:9,mint:9,sug2:9,pop:10,stripe:10,roles:10,jar:11,label:11,ginger:11,sug4:12,pot2:12,bulk:12,mold:13,free:13,dye_w:13,clear:13,rich:13,cane:14,ev:14,own:15};
+const NEED=[0,1,3,4,4,5,5,6,6,6,7,7,8,8,9],LVMAX=15;
+const LEVELS=[,
+ {t:'문을 연 작은 사탕 가게',i:[['하트 사탕','딸기 맛, 빨강 색소']]},
+ {t:'웃는 얼굴이 생겼어요',i:[['스마일 사탕','동그라미를 놓고 띠를 그어 표정을 만들어요'],['노랑과 검정 색소','반죽을 더 떼어 색을 나눠 써요'],['레몬즙','새로운 맛']],first:{m:'smile'}},
+ {t:'리본을 들여왔어요',i:[['리본 여섯 가지','손님이 색을 부탁하기도 해요'],['꽃 사탕','꽃잎 다섯 장과 가운데']],first:{m:'flower',rib:1}},
+ {t:'반죽을 직접 늘려요',i:[['늘리기','고리에 걸고 당기면 반죽이 하얘져요'],['은빛, 금빛, 무지개','많이 늘리면 값이 몇 배로 뛰기도 해요'],['세심한 부탁','“눈을 크게” 같은 말을 하는 손님이 와요']],first:{mod:1}},
+ {t:'맛을 고르는 손님',i:[['산미료','한 꼬집이면 새콤해져요'],['포도즙','새로운 맛'],['취향','새콤하게, 달콤하게 부탁해요']],first:{tag:'sour'}},
+ {t:'재료를 직접 들여와요',i:[['문 앞','재료 상자를 받고 새로 주문해요'],['종이상자','새로운 포장'],['재고','이제 쓴 만큼 재료가 줄어요']],first:{cont:'box'}},
+ {t:'색과 모양이 늘었어요',i:[['파랑 색소','섞으면 초록과 보라가 나와요'],['도형 여섯 가지','세모, 잎사귀, 물방울, 별, 반달, 네모'],['수박과 딸기 사탕','새 메뉴'],['우유','새로운 맛']],first:{m:'melon'}},
+ {t:'불을 직접 다뤄요',i:[['불 조절','온도에 따라 쫀득하거나 바삭해져요'],['식감 부탁','쫀득하게, 바삭하게'],['고양이 사탕','새 메뉴']],first:{tag:'chewy'}},
+ {t:'진열장을 들였어요',i:[['진열장','남은 사탕이 저절로 팔려요'],['설탕 2스푼','한 번에 막대 두 줄'],['민트즙','새로운 맛']]},
+ {t:'막대사탕을 말아요',i:[['막대사탕','빙글빙글 말아서 막대를 꽂아요'],['줄무늬','겉, 바탕, 줄무늬 색을 따로 골라요'],['유령 사탕','새 메뉴']],first:{kind:'stripe',form:'pop'}},
+ {t:'선물 가게가 됐어요',i:[['유리병','새로운 포장'],['라벨','손님이 부탁한 말을 써 줘요'],['생강즙','새로운 맛']],first:{cont:'jar',label:1}},
+ {t:'주방이 넓어졌어요',i:[['두 번째 냄비','동시에 두 가지를 끓여요'],['설탕 4스푼','막대 여섯 줄이 한 번에'],['큰 주문','100개를 찾는 손님이 와요']],first:{kind:'bulk'}},
+ {t:'정답 없는 주문',i:[['직접 빚기','조각을 손으로 눌러 모양을 바꿔요'],['마음대로 주문','손님 이야기를 듣고 상상해서 만들어요'],['하양 색소','파스텔 색을 만들어요']],first:{kind:'free'}},
+ {t:'골목의 명물',i:[['지팡이 사탕','마음대로 구부려요'],['날씨와 행사','비, 무더위, 축제, 결혼식에 따라 손님이 달라져요']],first:{kind:'stripe',form:'cane'}},
+ {t:'나만의 사탕 가게',i:[['내 메뉴','직접 만든 사탕에 이름과 가격을 붙여 팔아요']]}
+];
 
 /* ── 맛 ── */
 const FLAV={straw:{n:'딸기',c:'#ff6f86',sour:.2},lemon:{n:'레몬',c:'#ffe14a',sour:.5},grape:{n:'포도',c:'#8a5bc4',sour:.15},milk:{n:'우유',c:'#fffaf0',sour:0},mint:{n:'민트',c:'#7fdcc0',sour:0},ginger:{n:'생강',c:'#d9a04a',sour:0}};
@@ -59,17 +81,17 @@ const CLASS={brown:'갈색',black:'검정',pink:'분홍',blue:'파랑',yellow:'�
 /* ── 줄무늬 주문 (막대사탕, 지팡이) ── */
 const STRIPES=[['빨강','하양','#e2264d','#fff8ea'],['초록','하양','#3f9b45','#fff8ea'],['노랑','분홍','#ffd234','#ff8fb3'],['파랑','하양','#3f72e0','#fff8ea'],['보라','노랑','#8a5bc4','#ffd234'],['주황','빨강','#ff9a35','#e2264d']];
 
-const FOLK=[
- {n:'하린',hair:'#4b2a3f',st:'long',top:'#33508f',skin:'#ffe0cc',eye:'#8a3d66',hi:'시험 끝난 기념이에요!',like:'sour'},
- {n:'도윤',hair:'#2b2b38',st:'short',top:'#e9ecf2',skin:'#f5cfb2',eye:'#33526b',hi:'야근하다 단 게 당겨서요.',like:'crisp'},
- {n:'복순 할머니',hair:'#d9d6de',st:'bun',top:'#8a5fa8',skin:'#f3d0b8',eye:'#5b4a45',hi:'우리 손주 줄 거라우.',like:'chewy'},
- {n:'미유',hair:'#f3a6bf',st:'twin',top:'#2e2a45',skin:'#ffe6d8',eye:'#c0356b',hi:'사진 찍을 거니까 예쁘게요!',like:'clear'},
- {n:'라온',hair:'#c96a2b',st:'cap',top:'#2f8a7a',skin:'#eebf9b',eye:'#4c6b2f',hi:'배달 중에 잠깐 들렀어요.',like:'rich'},
- {n:'세아',hair:'#e6d29a',st:'bob',top:'#c93f58',skin:'#ffe3d2',eye:'#2f6fa8',hi:'선물인데 비밀이에요.',like:'sweet'},
- {n:'태식',hair:'#3a3230',st:'short',top:'#c98a2e',skin:'#e6b48e',eye:'#4a3a2f',hi:'딸이 여기 사탕만 찾네요.',like:'sweet'},
- {n:'유나',hair:'#6b4bb0',st:'bob',top:'#f0c84a',skin:'#ffe6d6',eye:'#6b4bb0',hi:'소문 듣고 왔어요.',like:'sour'},
- {n:'은서',hair:'#7a3b2a',st:'long',top:'#e8e0d2',skin:'#fbd9c2',eye:'#3f7a55',hi:'오늘따라 달달한 게 좋네요.',like:'chewy'},
- {n:'소라',hair:'#2f6f8f',st:'twin',top:'#f2f2f4',skin:'#ffe4d4',eye:'#2b8fa8',hi:'공연 전에 힘내려고요!',like:'crisp'}
+const FOLK=[ // 사진: assets/people/이름_0(평소), _1(기쁨). w, h는 사진 폭과 키(작업대 위 높이). 순서를 바꾸면 저장된 주문의 손님이 바뀐다
+ {n:'하린',img:'harin',w:2.1,h:2.62,hi:'시험 끝난 기념이에요!',like:'sour'},
+ {n:'도윤',img:'doyun',w:2.22,h:3.02,hi:'야근하다 단 게 당겨서요.',like:'crisp'},
+ {n:'복순 할머니',img:'boksoon',w:2.06,h:2.42,hi:'우리 손주 줄 거라우.',like:'chewy'},
+ {n:'지우',img:'jiwoo',w:1.86,h:2.76,hi:'사무실 간식 담당이에요.',like:'clear'},
+ {n:'라온',img:'raon',w:2.2,h:2.98,hi:'배달 중에 잠깐 들렀어요.',like:'rich'},
+ {n:'세아',img:'sea',w:2,h:2.74,hi:'선물인데 비밀이에요.',like:'sweet'},
+ {n:'태식',img:'taesik',w:1.9,h:2.92,hi:'딸이 여기 사탕만 찾네요.',like:'sweet'},
+ {n:'유나',img:'yuna',w:2.28,h:2.6,hi:'소문 듣고 왔어요.',like:'sour'},
+ {n:'은서',img:'eunseo',w:2,h:2.7,hi:'옆 꽃집이에요. 오늘따라 달달한 게 당기네요.',like:'chewy'},
+ {n:'준호',img:'junho',w:2.36,h:3.06,hi:'공연 전에 힘내려고요.',like:'crisp'}
 ];
 const EVENTS={
  sun:{n:'맑음',d:'평소처럼 손님이 와요.'},
@@ -79,16 +101,16 @@ const EVENTS={
  wed:{n:'옆 골목 결혼식',d:'한꺼번에 100개를 찾는 손님이 와요. 설탕을 넉넉히 준비하세요.'}
 };
 const ITEMS=[['sugar','설탕','스푼',4,1200],['syrup','물엿','국자',4,1200],['acid','산미료','꼬집',4,800],['straw','딸기즙','병',3,1500],['lemon','레몬즙','병',3,1500],['grape','포도즙','병',3,1500],['milk','우유','병',3,1300],['mint','민트즙','병',3,1500],['ginger','생강즙','병',3,1500],['dye','색소','방울',30,2000],['bag','봉지','장',5,1500],['jar','유리병','개',2,2400],['box','종이상자','개',2,1800]].map(a=>({k:a[0],n:a[1],u:a[2],lot:a[3],p:a[4]}));
-const RIBS=[['none','없음',''],['red','빨강','#e2264d'],['yellow','노랑','#ffcf33'],['blue','파랑','#3f72e0'],['pink','분홍','#ff8fb3'],['white','하얀','#fffaf0'],['green','초록','#4a9b45']];
+const RIBS=[['none','없음',''],['red','빨강','#b3243a'],['yellow','노랑','#e3b54a'],['blue','파랑','#33548f'],['pink','분홍','#e3a0ae'],['white','하얀','#f7f3ea'],['green','초록','#3f6b4c']];
 const CONTS={bag:'봉지',jar:'유리병',box:'종이상자'},FORMS={cut:'동글납작',pop:'막대사탕',cane:'지팡이'};
 const GRADE=[{n:'보통',x:1},{n:'은빛',x:2,c:'#dfe9f5'},{n:'금빛',x:5,c:'#ffd23d'},{n:'무지개',x:20,c:'#ff7ad0'}];
 const LUCK=[.25,.13,.06],CRACK=.05,FULL_PULL=6; // 등급이 오를 확률, 깨질 확률(한 번마다 더해짐)
 const UPS=[
- {k:'scale',n:'자동 계량기',d:'지난번 배합을 한 번에 넣어요',c:15000},
- {k:'mold',n:'그림 틀',d:'메뉴 그림과 색을 한 번에 찍어요',c:22000},
- {k:'cutter',n:'자동 절단기',d:'막대를 끝까지 알아서 썰어요',c:18000},
- {k:'stir',n:'자동 젓개',d:'냄비가 넘치지 않아요',c:14000},
- {k:'staff',n:'알바생 고용',d:'설거지와 상자 정리를 맡아요',c:40000},
- {k:'hook',n:'튼튼한 고리',d:'반죽이 깨질 확률이 절반',c:20000},
- {k:'luck',n:'행운 설탕',d:'등급이 오를 확률 1.5배',c:35000}
+ {k:'hook',lv:4,n:'튼튼한 고리',d:'반죽이 깨질 확률이 절반',c:20000},
+ {k:'luck',lv:5,n:'행운 설탕',d:'등급이 오를 확률 1.5배',c:35000},
+ {k:'scale',lv:6,n:'자동 계량기',d:'지난번 배합을 한 번에 넣어요',c:15000},
+ {k:'mold',lv:7,n:'그림 틀',d:'메뉴 그림과 색을 한 번에 찍어요',c:22000},
+ {k:'stir',lv:8,n:'자동 젓개',d:'냄비가 넘치지 않아요',c:14000},
+ {k:'cutter',lv:9,n:'자동 절단기',d:'막대를 끝까지 알아서 썰어요',c:18000},
+ {k:'staff',lv:10,n:'직원 고용',d:'설거지와 상자 정리를 맡아요',c:40000}
 ];
